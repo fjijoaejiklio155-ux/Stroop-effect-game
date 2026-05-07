@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ストループ・カラーゲーム</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --ink: #172033;
+      --muted: #657084;
+      --panel: #ffffff;
+      --line: #dbe1ec;
+      --green: #20a65a;
+      --yellow: #e2a90f;
+      --red: #dc3d3d;
+      --blue: #276fe5;
+      --shadow: 0 18px 45px rgba(36, 49, 79, 0.13);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(245, 247, 251, 0.96)),
+        var(--bg);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .game {
+      width: min(760px, 100%);
+      min-height: min(680px, calc(100vh - 48px));
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 28px;
+      background: var(--panel);
+      border: 1px solid rgba(219, 225, 236, 0.9);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: clamp(18px, 3.5vw, 36px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .game::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: transparent;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+
+    .game.flash-correct::before {
+      background: rgba(32, 166, 90, 0.2);
+      opacity: 1;
+    }
+
+    .game.flash-wrong::before {
+      background: rgba(220, 61, 61, 0.22);
+      opacity: 1;
+    }
+
+    .menu-screen {
+      position: absolute;
+      z-index: 8;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: clamp(18px, 4vw, 42px);
+      background: rgba(245, 247, 251, 0.96);
+      backdrop-filter: blur(10px);
+    }
+
+    .menu-screen.hidden {
+      display: none;
+    }
+
+    .menu-panel {
+      width: min(620px, 100%);
+      display: grid;
+      gap: 22px;
+      text-align: center;
+    }
+
+    .title {
+      margin: 0;
+      color: var(--ink);
+      font-size: clamp(2.35rem, 8vw, 4.7rem);
+      line-height: 1;
+      font-weight: 950;
+      letter-spacing: 0;
+    }
+
+    .menu-subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .menu-modes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .menu-mode {
+      min-height: 178px;
+      border-radius: 8px;
+      border: 2px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      padding: 20px;
+      display: grid;
+      align-content: center;
+      gap: 10px;
+      text-align: left;
+      box-shadow: 0 12px 28px rgba(23, 32, 51, 0.1);
+      transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+    }
+
+    .menu-mode:hover,
+    .menu-mode:focus-visible,
+    .menu-mode.active {
+      outline: none;
+      transform: translateY(-2px);
+      border-color: var(--blue);
+      box-shadow: 0 16px 34px rgba(39, 111, 229, 0.18);
+    }
+
+    .menu-mode-title {
+      font-size: 1.45rem;
+      font-weight: 950;
+    }
+
+    .menu-mode-desc {
+      color: var(--muted);
+      font-size: 0.98rem;
+      font-weight: 750;
+      line-height: 1.5;
+    }
+
+    .best-score {
+      margin-top: 4px;
+      color: var(--blue);
+      font-size: 0.98rem;
+      font-weight: 950;
+    }
+
+    .top {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 14px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-weight: 800;
+    }
+
+    .score {
+      font-size: clamp(1.2rem, 3vw, 1.7rem);
+      letter-spacing: 0;
+    }
+
+    .speed-label {
+      min-width: 76px;
+      text-align: center;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 700;
+      background: #f9fbff;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #eef3fa;
+    }
+
+    .mode-button {
+      min-height: 38px;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 0.92rem;
+      font-weight: 900;
+    }
+
+    .mode-button.active {
+      color: var(--ink);
+      background: #ffffff;
+      box-shadow: 0 5px 12px rgba(23, 32, 51, 0.11);
+    }
+
+    .gauge-wrap {
+      width: 100%;
+      height: 24px;
+      border-radius: 999px;
+      padding: 3px;
+      background: #e8edf5;
+      border: 1px solid #d6deeb;
+      overflow: hidden;
+    }
+
+    .grid-prompt {
+      display: none;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f9fbff;
+      color: var(--ink);
+      text-align: center;
+      font-size: clamp(1rem, 2.6vw, 1.25rem);
+      font-weight: 900;
+    }
+
+    .game.grid-mode .grid-prompt {
+      display: flex;
+    }
+
+    .gauge {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--green);
+      transform-origin: left center;
+      transform: scaleX(1);
+      transition: background-color 150ms ease, transform 80ms linear;
+    }
+
+    .gauge.low {
+      animation: blink 520ms infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.38; }
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      min-height: 280px;
+    }
+
+    .game.grid-mode .stage {
+      min-height: 360px;
+    }
+
+    .word-wrap {
+      transform: translate(var(--word-x, 0px), var(--word-y, 0px));
+      transition: transform 120ms ease;
+    }
+
+    .game.grid-mode .word-wrap,
+    .game.grid-mode .rule-bubble,
+    .game.grid-mode .choices {
+      display: none;
+    }
+
+    .word {
+      font-size: clamp(5rem, 19vw, 11rem);
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: 0;
+      text-shadow: 0 3px 0 rgba(23, 32, 51, 0.08);
+      user-select: none;
+    }
+
+    .hint {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: clamp(0.95rem, 2vw, 1.1rem);
+      font-weight: 700;
+    }
+
+    .rule-bubble {
+      position: absolute;
+      top: 50%;
+      max-width: 170px;
+      padding: 14px 18px;
+      border-radius: 22px;
+      background: #ffffff;
+      border: 2px solid var(--line);
+      box-shadow: 0 12px 26px rgba(23, 32, 51, 0.14);
+      color: var(--ink);
+      font-size: clamp(1rem, 2.5vw, 1.25rem);
+      font-weight: 900;
+      opacity: 0;
+      transform: translateY(-50%) scale(0.94);
+      transition: opacity 220ms ease, transform 220ms ease;
+      pointer-events: none;
+    }
+
+    .rule-bubble.show {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .rule-bubble.left {
+      left: clamp(10px, 4vw, 34px);
+    }
+
+    .rule-bubble.right {
+      right: clamp(10px, 4vw, 34px);
+    }
+
+    .rule-bubble.left::after,
+    .rule-bubble.right::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      background: #ffffff;
+      border: solid var(--line);
+      transform: translateY(-50%) rotate(45deg);
+    }
+
+    .rule-bubble.left::after {
+      right: -10px;
+      border-width: 2px 2px 0 0;
+    }
+
+    .rule-bubble.right::after {
+      left: -10px;
+      border-width: 0 0 2px 2px;
+    }
+
+    .grid-board {
+      display: none;
+      width: min(520px, 100%);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .game.grid-mode .grid-board {
+      display: grid;
+    }
+
+    .grid-cell {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      border: 2px solid #d8e0ec;
+      background: #ffffff;
+      color: var(--cell-color, var(--ink));
+      display: grid;
+      place-items: center;
+      font-size: clamp(1.45rem, 5vw, 2.4rem);
+      font-weight: 950;
+      box-shadow: 0 8px 18px rgba(23, 32, 51, 0.1);
+      transition: transform 100ms ease, border-color 100ms ease, box-shadow 100ms ease, background-color 100ms ease;
+      user-select: none;
+    }
+
+    .grid-cell:hover,
+    .grid-cell:focus-visible {
+      outline: none;
+      transform: translateY(-2px);
+      border-color: #aebbd0;
+    }
+
+    .grid-cell.hit {
+      background: #edf8f1;
+      border-color: var(--green);
+      box-shadow: inset 0 0 0 4px rgba(32, 166, 90, 0.2), 0 10px 20px rgba(23, 32, 51, 0.12);
+    }
+
+    .grid-cell.popped {
+      animation: popOut 260ms ease forwards;
+      pointer-events: none;
+    }
+
+    .grid-cell.miss {
+      animation: missShake 240ms ease;
+      border-color: var(--red);
+      background: #fff1f1;
+    }
+
+    @keyframes popOut {
+      0% { transform: scale(1); }
+      40% {
+        transform: scale(1.18);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0);
+        opacity: 0;
+      }
+    }
+
+    @keyframes missShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .choices {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .choice {
+      min-height: 72px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      color: #ffffff;
+      font-size: clamp(1.08rem, 2.6vw, 1.4rem);
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      gap: 4px;
+      box-shadow: 0 8px 18px rgba(23, 32, 51, 0.13);
+      transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+    }
+
+    .choice:hover,
+    .choice:focus-visible {
+      transform: translateY(-2px);
+      filter: brightness(1.03);
+      outline: none;
+      box-shadow: 0 12px 24px rgba(23, 32, 51, 0.17);
+    }
+
+    .choice:active {
+      transform: translateY(0);
+    }
+
+    .key {
+      font-size: 0.78rem;
+      line-height: 1;
+      opacity: 0.85;
+      font-weight: 800;
+    }
+
+    .red { background: var(--red); }
+    .blue { background: var(--blue); }
+    .green { background: var(--green); }
+    .yellow {
+      background: var(--yellow);
+      color: #261c00;
+    }
+
+    .overlay {
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: rgba(245, 247, 251, 0.88);
+      backdrop-filter: blur(8px);
+    }
+
+    .overlay.show {
+      display: grid;
+    }
+
+    .game-over {
+      width: min(420px, 100%);
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 28px;
+      text-align: center;
+    }
+
+    .game-over h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 6vw, 3rem);
+      letter-spacing: 0;
+    }
+
+    .final-score {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .restart {
+      width: 100%;
+      min-height: 54px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 900;
+    }
+
+    .menu-return {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: 2px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 1rem;
+      font-weight: 900;
+    }
+
+    .restart:hover,
+    .restart:focus-visible,
+    .menu-return:hover,
+    .menu-return:focus-visible {
+      outline: 3px solid rgba(39, 111, 229, 0.28);
+      outline-offset: 3px;
+    }
+
+    @media (min-width: 621px) {
+      body {
+        padding: 8px;
+      }
+
+      .game {
+        height: calc(100vh - 16px);
+        min-height: unset;
+        padding: clamp(12px, 2vw, 20px);
+        gap: 16px;
+      }
+
+      .game.grid-mode {
+        width: min(920px, 100%);
+        grid-template-rows: auto auto 1fr;
+      }
+
+      .game.grid-mode .top {
+        gap: 8px;
+      }
+
+      .game.grid-mode .score-row {
+        min-height: 30px;
+      }
+
+      .game.grid-mode .score {
+        font-size: clamp(1.05rem, 2vw, 1.35rem);
+      }
+
+      .game.grid-mode .speed-label {
+        padding: 5px 9px;
+        font-size: 0.82rem;
+      }
+
+      .game.grid-mode .mode-button {
+        min-height: 32px;
+      }
+
+      .game.grid-mode .gauge-wrap {
+        height: 18px;
+        padding: 2px;
+      }
+
+      .game.grid-mode .grid-prompt {
+        min-height: 32px;
+        padding: 6px 10px;
+        font-size: 1rem;
+      }
+
+      .game.grid-mode .stage {
+        display: grid;
+        grid-row: 2 / 4;
+        grid-template-columns: 1fr 260px;
+        gap: 16px;
+        align-items: center;
+        justify-items: center;
+        min-height: auto;
+        overflow: hidden;
+      }
+
+      .game.grid-mode .grid-board {
+        grid-column: 1 / 2;
+        width: min(420px, 100%);
+        aspect-ratio: 1;
+        align-self: center;
+        justify-self: center;
+      }
+
+      .game.grid-mode .stage::after {
+        content: "条件に合うマスをすべて選択";
+        grid-column: 2 / 3;
+        justify-self: stretch;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #f9fbff;
+        color: var(--muted);
+        font-size: 0.98rem;
+        font-weight: 850;
+        line-height: 1.45;
+        text-align: left;
+      }
+
+      .game.grid-mode .grid-cell {
+        font-size: clamp(1.2rem, 3vw, 1.8rem);
+      }
+    }
+
+    @media (max-width: 620px) {
+      body {
+        padding: 14px;
+      }
+
+      .game {
+        min-height: calc(100vh - 28px);
+        gap: 20px;
+      }
+
+      .menu-modes {
+        grid-template-columns: 1fr;
+      }
+
+      .menu-mode {
+        min-height: 132px;
+      }
+
+      .choices {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .choice {
+        min-height: 64px;
+      }
+
+      .grid-board {
+        gap: 7px;
+      }
+
+      .grid-cell {
+        font-size: clamp(1.15rem, 9vw, 1.7rem);
+      }
+
+      .rule-bubble {
+        top: 22px;
+        max-width: 134px;
+        padding: 10px 12px;
+        font-size: 0.95rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" id="game" aria-label="ストループ効果ゲーム">
+    <section class="menu-screen" id="menuScreen">
+      <div class="menu-panel">
+        <div>
+          <h1 class="title">Stroop Rush</h1>
+          <p class="menu-subtitle">モードを選ぶとすぐ始まります</p>
+        </div>
+        <div class="menu-modes" aria-label="ゲームモード選択">
+          <button class="menu-mode active" data-menu-mode="single">
+            <span class="menu-mode-title">通常モード</span>
+            <span class="menu-mode-desc">色を答える反射ゲーム</span>
+            <span class="best-score">Best <span id="bestSingle">0</span></span>
+          </button>
+          <button class="menu-mode" data-menu-mode="grid">
+            <span class="menu-mode-title">グリッドモード</span>
+            <span class="menu-mode-desc">条件に合うマスをすべて選択</span>
+            <span class="best-score">Best <span id="bestGrid">0</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="top" aria-label="スコアと残り時間">
+      <div class="score-row">
+        <div class="score">Score <span id="score">0</span></div>
+        <div class="speed-label" id="speedLabel">低速</div>
+      </div>
+      <div class="mode-switch" aria-label="ゲームモード">
+        <button class="mode-button active" data-mode="single">通常</button>
+        <button class="mode-button" data-mode="grid">グリッド</button>
+      </div>
+      <div class="gauge-wrap" aria-label="残り時間ゲージ">
+        <div class="gauge" id="gauge"></div>
+      </div>
+      <div class="grid-prompt" id="gridPrompt">色が赤のものをすべて選べ</div>
+    </section>
+
+    <section class="stage" aria-live="polite">
+      <div class="rule-bubble" id="ruleBubble">色を答えろ</div>
+      <div class="word-wrap" id="wordWrap">
+        <div class="word" id="word">赤</div>
+        <div class="hint">吹き出しの指示を見て選択</div>
+      </div>
+      <div class="grid-board" id="gridBoard" aria-label="グリッド選択"></div>
+    </section>
+
+    <section class="choices" aria-label="色の選択肢">
+      <button class="choice red" data-color="red"><span>赤</span><span class="key">1</span></button>
+      <button class="choice blue" data-color="blue"><span>青</span><span class="key">2</span></button>
+      <button class="choice green" data-color="green"><span>緑</span><span class="key">3</span></button>
+      <button class="choice yellow" data-color="yellow"><span>黄</span><span class="key">4</span></button>
+    </section>
+
+    <section class="overlay" id="overlay" aria-modal="true" role="dialog">
+      <div class="game-over">
+        <h1>Game Over</h1>
+        <p class="final-score">Final Score <span id="finalScore">0</span></p>
+        <button class="restart" id="restart">再スタート</button>
+        <button class="menu-return" id="menuReturn">メニューに戻る</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const colors = [
+      { key: "red", label: "赤", value: "#dc3d3d" },
+      { key: "blue", label: "青", value: "#276fe5" },
+      { key: "green", label: "緑", value: "#20a65a" },
+      { key: "yellow", label: "黄", value: "#e2a90f" }
+    ];
+
+    const game = document.getElementById("game");
+    const wordWrap = document.getElementById("wordWrap");
+    const wordEl = document.getElementById("word");
+    const ruleBubble = document.getElementById("ruleBubble");
+    const gridPrompt = document.getElementById("gridPrompt");
+    const gridBoard = document.getElementById("gridBoard");
+    const menuScreen = document.getElementById("menuScreen");
+    const bestSingle = document.getElementById("bestSingle");
+    const bestGrid = document.getElementById("bestGrid");
+    const scoreEl = document.getElementById("score");
+    const gaugeEl = document.getElementById("gauge");
+    const speedLabel = document.getElementById("speedLabel");
+    const overlay = document.getElementById("overlay");
+    const finalScore = document.getElementById("finalScore");
+    const restart = document.getElementById("restart");
+    const menuReturn = document.getElementById("menuReturn");
+    const choices = [...document.querySelectorAll(".choice")];
+    const modeButtons = [...document.querySelectorAll(".mode-button")];
+    const menuModeButtons = [...document.querySelectorAll(".menu-mode")];
+
+    let gameMode = "single";
+    let score = 0;
+    let timeGauge = 100;
+    let targetColor = colors[0];
+    let shownWord = colors[0];
+    let currentRule = "color";
+    let gridCells = [];
+    let gridCorrectIndexes = new Set();
+    let gridPoppedIndexes = new Set();
+    let gridLocked = false;
+    let isPlaying = true;
+    let isMenuOpen = true;
+    let lastFrame = performance.now();
+    let flashTimer = 0;
+    let bubbleTimer = 0;
+
+    const bestScoreKeys = {
+      single: "stroopBestSingle",
+      grid: "stroopBestGrid"
+    };
+
+    function randomItem(list) {
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function shuffle(list) {
+      const copy = [...list];
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function randomColorExcept(key) {
+      return randomItem(colors.filter((color) => color.key !== key));
+    }
+
+    function getDrainSpeed() {
+      if (score >= 20) return { value: 11.5, label: "高速" };
+      if (score >= 10) return { value: 7.8, label: "中速" };
+      return { value: 4.6, label: "低速" };
+    }
+
+    function updateGauge() {
+      const clamped = Math.max(0, Math.min(100, timeGauge));
+      gaugeEl.style.transform = `scaleX(${clamped / 100})`;
+      gaugeEl.classList.toggle("low", clamped < 30);
+
+      if (clamped < 30) {
+        gaugeEl.style.backgroundColor = "var(--red)";
+      } else if (clamped < 60) {
+        gaugeEl.style.backgroundColor = "var(--yellow)";
+      } else {
+        gaugeEl.style.backgroundColor = "var(--green)";
+      }
+    }
+
+    function getBestScore(mode) {
+      return Number(localStorage.getItem(bestScoreKeys[mode]) || 0);
+    }
+
+    function updateBestScoreDisplay() {
+      bestSingle.textContent = getBestScore("single");
+      bestGrid.textContent = getBestScore("grid");
+    }
+
+    function saveBestScore() {
+      const currentBest = getBestScore(gameMode);
+      if (score > currentBest) {
+        localStorage.setItem(bestScoreKeys[gameMode], String(score));
+      }
+      updateBestScoreDisplay();
+    }
+
+    function updateModeHighlights() {
+      modeButtons.forEach((button) => {
+        button.classList.toggle("active", button.dataset.mode === gameMode);
+      });
+      menuModeButtons.forEach((button) => {
+        button.classList.toggle("active", button.dataset.menuMode === gameMode);
+      });
+    }
+
+    function getGridDifficulty() {
+      if (score >= 20) return { correctCount: 6, mismatchRate: 0.9 };
+      if (score >= 10) return { correctCount: 5, mismatchRate: 0.8 };
+      return { correctCount: 3, mismatchRate: 0.65 };
+    }
+
+    function makeQuestion() {
+      if (gameMode === "grid") {
+        makeGridQuestion();
+        return;
+      }
+
+      const textColor = randomItem(colors);
+      shownWord = randomItem(colors);
+
+      if (Math.random() < 0.7) {
+        const mismatches = colors.filter((color) => color.key !== textColor.key);
+        shownWord = randomItem(mismatches);
+      }
+
+      currentRule = Math.random() < 0.5 ? "color" : "meaning";
+      targetColor = textColor;
+      wordEl.textContent = shownWord.label;
+      wordEl.style.color = textColor.value;
+
+      const offsetX = Math.round((Math.random() * 2 - 1) * 34);
+      const offsetY = Math.round((Math.random() * 2 - 1) * 22);
+      wordWrap.style.setProperty("--word-x", `${offsetX}px`);
+      wordWrap.style.setProperty("--word-y", `${offsetY}px`);
+
+      ruleBubble.classList.remove("show", "left", "right");
+      clearTimeout(bubbleTimer);
+
+      const isReversed = Math.random() < 0.15;
+      const naturalSide = currentRule === "color" ? "left" : "right";
+      const side = isReversed ? (naturalSide === "left" ? "right" : "left") : naturalSide;
+      ruleBubble.textContent = currentRule === "color" ? "色を答えろ" : "意味を答えろ";
+      ruleBubble.classList.add(side);
+
+      bubbleTimer = setTimeout(() => {
+        if (isPlaying) {
+          ruleBubble.classList.add("show");
+        }
+      }, 300);
+    }
+
+    function makeGridCell(rule, targetKey, shouldMatch, mismatchRate) {
+      let meaningColor;
+      let textColor;
+
+      if (rule === "color") {
+        textColor = shouldMatch ? colors.find((color) => color.key === targetKey) : randomColorExcept(targetKey);
+        if (Math.random() < mismatchRate) {
+          meaningColor = randomColorExcept(textColor.key);
+        } else {
+          meaningColor = textColor;
+        }
+      } else {
+        meaningColor = shouldMatch ? colors.find((color) => color.key === targetKey) : randomColorExcept(targetKey);
+        if (Math.random() < mismatchRate) {
+          textColor = randomColorExcept(meaningColor.key);
+        } else {
+          textColor = meaningColor;
+        }
+      }
+
+      return { meaningColor, textColor, shouldMatch };
+    }
+
+    function makeGridQuestion() {
+      clearTimeout(bubbleTimer);
+      ruleBubble.classList.remove("show");
+      gridPoppedIndexes = new Set();
+      gridCorrectIndexes = new Set();
+      gridLocked = false;
+      gridBoard.innerHTML = "";
+
+      const { correctCount, mismatchRate } = getGridDifficulty();
+      currentRule = Math.random() < 0.5 ? "color" : "meaning";
+      targetColor = randomItem(colors);
+      gridPrompt.textContent = currentRule === "color"
+        ? `色が${targetColor.label}のものをすべて選べ`
+        : `意味で${targetColor.label}をすべて選べ`;
+
+      const correctSlots = new Set(shuffle([...Array(16).keys()]).slice(0, correctCount));
+      gridCells = [...Array(16).keys()].map((index) => {
+        const shouldMatch = correctSlots.has(index);
+        if (shouldMatch) gridCorrectIndexes.add(index);
+        return makeGridCell(currentRule, targetColor.key, shouldMatch, mismatchRate);
+      });
+
+      gridCells.forEach((cell, index) => {
+        const button = document.createElement("button");
+        button.className = "grid-cell";
+        button.type = "button";
+        button.dataset.index = index;
+        button.textContent = cell.meaningColor.label;
+        button.style.setProperty("--cell-color", cell.textColor.value);
+        button.setAttribute("aria-label", `${cell.meaningColor.label} ${index + 1}`);
+        button.addEventListener("click", () => answerGrid(index, button));
+        gridBoard.appendChild(button);
+      });
+    }
+
+    function flash(type) {
+      game.classList.remove("flash-correct", "flash-wrong");
+      game.classList.add(type === "correct" ? "flash-correct" : "flash-wrong");
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        game.classList.remove("flash-correct", "flash-wrong");
+      }, 150);
+    }
+
+    function replayCellEffect(button, className) {
+      button.classList.remove("hit", "miss", "popped");
+      void button.offsetWidth;
+      button.classList.add(className);
+      if (className === "miss") {
+        setTimeout(() => button.classList.remove(className), 260);
+      }
+    }
+
+    function answerGrid(index, button) {
+      if (!isPlaying || gameMode !== "grid" || gridLocked || gridPoppedIndexes.has(index)) return;
+
+      if (!gridCorrectIndexes.has(index)) {
+        timeGauge = Math.max(0, timeGauge - 30);
+        flash("wrong");
+        replayCellEffect(button, "miss");
+        updateGauge();
+
+        if (timeGauge <= 0) {
+          endGame();
+        }
+        return;
+      }
+
+      gridPoppedIndexes.add(index);
+      score += 1;
+      timeGauge = Math.min(100, timeGauge + 5);
+      scoreEl.textContent = score;
+      updateGauge();
+
+      button.disabled = true;
+      replayCellEffect(button, "hit");
+      requestAnimationFrame(() => {
+        button.classList.add("popped");
+      });
+
+      if (gridPoppedIndexes.size === gridCorrectIndexes.size) {
+        gridLocked = true;
+        setTimeout(() => {
+          if (isPlaying && gameMode === "grid") makeQuestion();
+        }, 320);
+      }
+    }
+
+    function answer(colorKey) {
+      if (!isPlaying || gameMode !== "single") return;
+
+      const correctKey = currentRule === "color" ? targetColor.key : shownWord.key;
+
+      if (colorKey === correctKey) {
+        score += 1;
+        timeGauge = Math.min(100, timeGauge + 15);
+        scoreEl.textContent = score;
+        flash("correct");
+      } else {
+        timeGauge = Math.max(0, timeGauge - 20);
+        flash("wrong");
+      }
+
+      updateGauge();
+
+      if (timeGauge <= 0) {
+        endGame();
+        return;
+      }
+
+      makeQuestion();
+    }
+
+    function endGame() {
+      isPlaying = false;
+      clearTimeout(bubbleTimer);
+      ruleBubble.classList.remove("show");
+      saveBestScore();
+      finalScore.textContent = score;
+      overlay.classList.add("show");
+      restart.focus();
+    }
+
+    function setMode(mode) {
+      if (isPlaying) {
+        saveBestScore();
+      }
+      gameMode = mode;
+      game.classList.toggle("grid-mode", gameMode === "grid");
+      updateModeHighlights();
+      resetGame();
+    }
+
+    function startGame(mode) {
+      gameMode = mode;
+      isMenuOpen = false;
+      menuScreen.classList.add("hidden");
+      game.classList.toggle("grid-mode", gameMode === "grid");
+      updateModeHighlights();
+      resetGame();
+    }
+
+    function showMenu() {
+      isPlaying = false;
+      isMenuOpen = true;
+      clearTimeout(bubbleTimer);
+      ruleBubble.classList.remove("show");
+      overlay.classList.remove("show");
+      menuScreen.classList.remove("hidden");
+      updateBestScoreDisplay();
+      updateModeHighlights();
+    }
+
+    function resetGame() {
+      score = 0;
+      timeGauge = 100;
+      isPlaying = true;
+      isMenuOpen = false;
+      lastFrame = performance.now();
+      scoreEl.textContent = score;
+      menuScreen.classList.add("hidden");
+      overlay.classList.remove("show");
+      game.classList.remove("flash-correct", "flash-wrong");
+      gridBoard.innerHTML = "";
+      gridPoppedIndexes = new Set();
+      gridCorrectIndexes = new Set();
+      gridLocked = false;
+      updateGauge();
+      makeQuestion();
+    }
+
+    function tick(now) {
+      const deltaSeconds = (now - lastFrame) / 1000;
+      lastFrame = now;
+
+      if (isPlaying) {
+        const speed = getDrainSpeed();
+        timeGauge -= speed.value * deltaSeconds;
+        speedLabel.textContent = speed.label;
+        updateGauge();
+
+        if (timeGauge <= 0) {
+          endGame();
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    choices.forEach((button) => {
+      button.addEventListener("click", () => answer(button.dataset.color));
+    });
+
+    modeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.dataset.mode !== gameMode) {
+          setMode(button.dataset.mode);
+        }
+      });
+    });
+
+    menuModeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        startGame(button.dataset.menuMode);
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const keyMap = { "1": "red", "2": "blue", "3": "green", "4": "yellow" };
+
+      if (event.key === "Enter" && !isPlaying) {
+        resetGame();
+        return;
+      }
+
+      if (gameMode === "single" && keyMap[event.key]) {
+        event.preventDefault();
+        answer(keyMap[event.key]);
+      }
+    });
+
+    restart.addEventListener("click", resetGame);
+    menuReturn.addEventListener("click", showMenu);
+
+    isPlaying = false;
+    updateGauge();
+    updateBestScoreDisplay();
+    updateModeHighlights();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
